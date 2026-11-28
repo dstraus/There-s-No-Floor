@@ -29,12 +29,14 @@ mkdir -p js/vendor && curl -L -o js/vendor/three.min.js https://cdn.jsdelivr.net
 
 ## Features
 
-- 10 handmade levels: First Steps, Spike Garden, Saw Mill, Boom Town, The Gauntlet, Sky Bridges, Lava Keep, Clockwork Spire, Frostbite Ridge, and Cloud Citadel. Finishing a level unlocks the next one.
+- 20 handmade levels: First Steps, Spike Garden, Saw Mill, Boom Town, The Gauntlet, Sky Bridges, Lava Keep, Clockwork Spire, Frostbite Ridge, Cloud Citadel, City of Bombs, Neon Drift, Bamboo Canopy, Iron Foundry, Crystal Cavern, Desert Mirage, Storm Front, Candy Chaos, Obsidian Core, and Skybound Finale. Finishing a level unlocks the next one.
 - Infinity Mode: an endless procedurally generated parkour course with escalating hazards, changing biomes, checkpoints, and distance tracking (with your best distance saved in `localStorage`).
 - Hazards: spikes, proximity bombs (1 s fuse after you get close), moving saws, bouncing bombs (some also slide side to side).
 - Moving platforms, checkpoints, coins, 10 lives per attempt, a timer, and best time and coin records saved in `localStorage`.
 - Power-ups: Double Jump (15 s), Speed Boost (10 s), Super Jump (12 s), Shield (blocks one hit, but not falling).
 - Procedural chiptune music and sound effects (Web Audio), with toggles in the menu and pause screen.
+- Mobile-friendly assists: full-height tap jumps, wider portrait camera FOV, landing drop shadow, forgiving touch jump timing & ledge grab, and a gentle auto-follow camera toggle (on by default on mobile).
+- Installable PWA: includes a Web App Manifest, custom pixel-art icons, and an offline-capable Service Worker (ready for browser install or PWABuilder / Bubblewrap packaging).
 
 ## Files
 
