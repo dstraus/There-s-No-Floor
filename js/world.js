@@ -7,17 +7,26 @@ function mbox(w, h, d, c) {
 }
 function at(o, x, y, z) { o.position.set(x, y, z); return o; }
 const POWER_INFO = {
-  double: { color: 0x4fc3f7, label: '2X', name: 'DOUBLE JUMP', time: 15 },
-  speed:  { color: 0xffee58, label: '>>', name: 'SPEED BOOST', time: 10 },
-  jump:   { color: 0x66bb6a, label: '^',  name: 'SUPER JUMP',  time: 12 },
-  shield: { color: 0xba68c8, label: 'O',  name: 'SHIELD',      time: 0 },
+  double:     { color: 0x4fc3f7, label: '2X', name: 'DOUBLE JUMP', time: 15 },
+  quad:       { color: 0xff4081, label: '4X', name: 'QUAD JUMP',   time: 16 },
+  speed:      { color: 0xffee58, label: '>>', name: 'SPEED BOOST', time: 10 },
+  jump:       { color: 0x66bb6a, label: '^',  name: 'SUPER JUMP',  time: 12 },
+  shield:     { color: 0xba68c8, label: 'O',  name: 'SHIELD',      time: 0 },
+  invincible: { color: 0xffb300, label: '★',  name: 'INVINCIBLE',  time: 12 },
+  tiny:       { color: 0x26c6da, label: '--', name: 'TINY',        time: 16, stack: true },
+  giant:      { color: 0xff7043, label: '++', name: 'GIANT',       time: 16, stack: true },
+  legs:       { color: 0x9ccc65, label: 'LL', name: 'LONG LEGS',   time: 16, stack: true },
 };
+const ALL_POWER_KINDS = Object.keys(POWER_INFO);
 const ENDLESS_THEMES = [
   { sky: 0x8fd3ff, side: [0x8d6e63, 0x795548], top: [0x7bd85b, 0x66c94a] },
   { sky: 0xffc8e0, side: [0x9575cd, 0x7e57c2], top: [0xf48fb1, 0xf06292] },
   { sky: 0xffe0a8, side: [0x6d4c41, 0x5d4037], top: [0xffb74d, 0xffa726] },
   { sky: 0xb8f0d8, side: [0x546e7a, 0x455a64], top: [0xe0e0e0, 0xbdbdbd] },
   { sky: 0x9fa8ff, side: [0x37474f, 0x263238], top: [0x4dd0e1, 0x26c6da] },
+  { sky: 0x1e2749, side: [0x311b92, 0x1a237e], top: [0x00e5ff, 0xff4081] },
+  { sky: 0xffab91, side: [0x3e2723, 0x261612], top: [0xff7043, 0xf4511e] },
+  { sky: 0xc8f7c5, side: [0x558b2f, 0x33691e], top: [0xaed581, 0x8bc34a] },
 ];
 
 class World {
@@ -217,10 +226,10 @@ class World {
       const ny = c.y;
       const nz = frontZ - gap - d / 2;
       const items = [B(nx, ny, nz, w, d), K(nx, ny, nz)];
-      if (dist - c.lastPowerZ >= 55 && Math.random() < 0.75) {
-        const kinds = ['double', 'speed', 'jump', 'shield'];
-        const kind = kinds[Math.floor(Math.random() * kinds.length)];
-        items.push(P(nx + (Math.random() < 0.5 ? -1.1 : 1.1), ny, nz - 0.8, kind));
+      if (dist - c.lastPowerZ >= 55 && Math.random() < 0.8) {
+        const kind = ALL_POWER_KINDS[Math.floor(Math.random() * ALL_POWER_KINDS.length)];
+        items.push(P(nx - 1.1, ny, nz - 0.8, kind));
+        if (POWER_INFO[kind].stack) items.push(P(nx + 1.1, ny, nz - 0.8, kind));
         c.lastPowerZ = dist;
       }
       this.addChunk(items, th);
@@ -269,9 +278,8 @@ class World {
       const nz = frontZ - safeGapZ - d / 2;
       items.push(B(nx, ny, nz, w, d));
       if (Math.random() < 0.6) items.push(C(nx, ny + (Math.random() < 0.25 ? 1.2 : 0), nz));
-      if (dist - c.lastPowerZ >= 75 && Math.random() < 0.25) {
-        const kinds = ['double', 'speed', 'jump', 'shield'];
-        items.push(P(nx, ny, nz, kinds[Math.floor(Math.random() * kinds.length)]));
+      if (dist - c.lastPowerZ >= 70 && Math.random() < 0.3) {
+        items.push(P(nx, ny, nz, ALL_POWER_KINDS[Math.floor(Math.random() * ALL_POWER_KINDS.length)]));
         c.lastPowerZ = dist;
       }
       this.addChunk(items, th);
@@ -558,8 +566,11 @@ class World {
   // Check player against hazards and pickups. Returns events.
   interact(player, sound) {
     const ev = [];
-    const p = player.pos, cy = p.y + 0.8;
-    const pb = { x0: p.x - 0.3, x1: p.x + 0.3, y0: p.y, y1: p.y + 1.6, z0: p.z - 0.3, z1: p.z + 0.3 };
+    const p = player.pos;
+    const hw = player.curHW || player.HW || 0.3;
+    const hh = player.curH || player.H || 1.6;
+    const cy = p.y + hh * 0.5;
+    const pb = { x0: p.x - hw, x1: p.x + hw, y0: p.y, y1: p.y + hh, z0: p.z - hw, z1: p.z + hw };
     const center = new THREE.Vector3(p.x, cy, p.z);
     const aabb = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0 && a.z0 < b.z1 && a.z1 > b.z0;
     const sphereBox = (c, r) => {
@@ -568,6 +579,11 @@ class World {
       const dz = c.z - Math.max(pb.z0, Math.min(c.z, pb.z1));
       return dx * dx + dy * dy + dz * dz < r * r;
     };
+    const pickupReach = Math.max(0.95, hw + 0.65);
+    const touchesPickup = pos =>
+      Math.hypot(pos.x - p.x, pos.z - p.z) < pickupReach &&
+      pos.y >= p.y - 0.5 && pos.y <= p.y + hh + 0.6;
+
     for (const s of this.spikes) if (aabb(pb, s)) { ev.push({ type: 'hurt', src: 'spike' }); break; }
     for (const sw of this.saws) if (sphereBox(sw.pos, 0.7)) { ev.push({ type: 'hurt', src: 'saw' }); break; }
     for (const bb of this.bbombs) {
@@ -577,29 +593,33 @@ class World {
       }
     }
     for (const bo of this.bombs) {
-      if (bo.state === 'idle' && bo.pos.distanceTo(center) < 2.2) { bo.state = 'lit'; bo.timer = 1; bo.beep = 0; }
+      if (bo.state === 'idle' && Math.hypot(bo.pos.x - p.x, bo.pos.z - p.z) < Math.max(2.2, hw + 1.9) && Math.abs(bo.pos.y - cy) < hh + 1.5) {
+        bo.state = 'lit'; bo.timer = 1; bo.beep = 0;
+      }
     }
-    for (const bl of this.blasts) if (bl.distanceTo(center) < 2.6) ev.push({ type: 'hurt', src: 'bomb' });
+    for (const bl of this.blasts) if (sphereBox(bl, 2.3)) ev.push({ type: 'hurt', src: 'bomb' });
     for (const c of this.coins) {
-      if (!c.taken && c.g.position.distanceTo(center) < 1.0) {
+      if (!c.taken && touchesPickup(c.g.position)) {
         c.taken = true; c.g.visible = false; this.burst(c.g.position, 0xffd54f, 8, 4);
         ev.push({ type: 'coin' });
       }
     }
+    const ckReach = Math.max(1.6, hw + 1.3);
     for (const ck of this.checks) {
-      if (!ck.active && Math.abs(ck.pos.x - p.x) < 1.6 && Math.abs(ck.pos.z - p.z) < 1.6 && p.y > ck.pos.y - 0.5 && p.y < ck.pos.y + 2.2) {
+      if (!ck.active && Math.abs(ck.pos.x - p.x) < ckReach && Math.abs(ck.pos.z - p.z) < ckReach && p.y > ck.pos.y - 0.6 && p.y < ck.pos.y + Math.max(2.4, hh + 0.8)) {
         ck.active = true; ck.flagMat.color.setHex(0x66bb6a);
         ev.push({ type: 'check', pos: ck.pos.clone() });
       }
     }
     for (const pw of this.powers) {
-      if (pw.timer <= 0 && pw.g.position.distanceTo(center) < 1.0) {
+      if (pw.timer <= 0 && touchesPickup(pw.g.position)) {
         pw.timer = 10; pw.g.visible = false; this.burst(pw.g.position, POWER_INFO[pw.kind].color, 10, 5);
         ev.push({ type: 'power', kind: pw.kind });
       }
     }
     const f = this.finish;
-    if (f && Math.abs(f.pos.x - p.x) < 1.2 && Math.abs(f.pos.z - p.z) < 1.2 && p.y > f.pos.y - 0.5 && p.y < f.pos.y + 3) {
+    const fReach = Math.max(1.3, hw + 1.0);
+    if (f && Math.abs(f.pos.x - p.x) < fReach && Math.abs(f.pos.z - p.z) < fReach && p.y > f.pos.y - 0.6 && p.y < f.pos.y + Math.max(3.2, hh + 1.0)) {
       ev.push({ type: 'finish' });
     }
     return ev;

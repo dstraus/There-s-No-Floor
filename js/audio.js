@@ -185,6 +185,13 @@ const Sound = (() => {
       tone(580, 0.12, 'square', 0.18, 1080, null, sfx, 0.3);
       tone(1175, 0.1, 'sine', 0.28, 1397, later(0.05), sfx, 0.4);
     },
+    qjump(n = 2) {
+      if (!readyForSfx()) return;
+      const mult = 1 + Math.min(3, Math.max(1, n)) * 0.18;
+      tone(440 * mult, 0.14, 'triangle', 0.46, 940 * mult, null, sfx, 0.35);
+      tone(560 * mult, 0.11, 'square', 0.16, 1060 * mult, null, sfx, 0.3);
+      tone(1100 * mult, 0.09, 'sine', 0.24, 1320 * mult, later(0.045), sfx, 0.4);
+    },
     coin() {
       if (!readyForSfx()) return;
       tone(988, 0.075, 'square', 0.24, 0, null, sfx, 0.55);

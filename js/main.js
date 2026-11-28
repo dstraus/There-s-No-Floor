@@ -39,6 +39,8 @@
     coins(i) { return +localStorage.getItem('tnf_coins_' + i) || 0; },
     get endlessBest() { return +localStorage.getItem('tnf_endless_best') || 0; },
     set endlessBest(v) { localStorage.setItem('tnf_endless_best', v); },
+    get randomWins() { return +localStorage.getItem('tnf_random_wins') || 0; },
+    set randomWins(v) { localStorage.setItem('tnf_random_wins', v); },
     get autoCam() {
       const v = localStorage.getItem('tnf_auto_cam');
       return v === null ? Input.isTouch : v !== '0';
@@ -50,12 +52,25 @@
   const MAX_LIVES = 10;
   let state = 'menu', mode = 'level', li = 0, time = 0, lives = MAX_LIVES, coins = 0;
   let distance = 0, nextMilestone = 100, runStartBest = 0, passedRecord = false, lastSkyHex = '';
+  let currentRandom = null;
   let respawn = new THREE.Vector3(), invuln = 0, deadT = 0, hadLock = false, hudCache = '';
   let yaw = 0, pitch = 0.35, manualLookT = 0, followT = 0;
   const defaultPitch = () => (camera.aspect < 1 ? 0.35 + (1 - camera.aspect) * 0.25 : 0.35);
   const camT = new THREE.Vector3();
   const skyTarget = new THREE.Color();
-  const powers = { double: 0, speed: 0, jump: 0, shield: false };
+  const powers = {
+    double: 0, quad: 0, speed: 0, jump: 0, shield: false, invincible: 0,
+    tiny: 0, tinyT: 0, giant: 0, giantT: 0, legs: 0, legsT: 0,
+  };
+  function clearPowers() {
+    Object.assign(powers, {
+      double: 0, quad: 0, speed: 0, jump: 0, shield: false, invincible: 0,
+      tiny: 0, tinyT: 0, giant: 0, giantT: 0, legs: 0, legsT: 0,
+    });
+    player.applyPowers(powers);
+    player.shield.visible = false;
+    player.aura.visible = false;
+  }
 
   Input.init(canvas, { canLook: () => state === 'playing' });
   if (Input.isTouch) document.body.classList.add('touch');
@@ -95,6 +110,11 @@
     $('btn-endless').innerHTML = best > 0
       ? `INFINITY<span class="btn-sub">BEST: ${best}m</span>`
       : 'INFINITY';
+    const rWins = save.randomWins;
+    const rb = $('btn-random');
+    if (rb) rb.innerHTML = rWins > 0
+      ? `RANDOM<span class="btn-sub">CLEARED: ${rWins}</span>`
+      : 'RANDOM';
   }
   function buildLevelGrid() {
     const grid = $('level-grid'); grid.innerHTML = '';
@@ -131,7 +151,7 @@
   function startLevel(i) {
     mode = 'level'; li = i; loadScenery(i);
     time = 0; lives = MAX_LIVES; coins = 0; distance = 0; invuln = 0; deadT = 0;
-    Object.assign(powers, { double: 0, speed: 0, jump: 0, shield: false });
+    clearPowers();
     yaw = 0; pitch = defaultPitch(); manualLookT = 0; followT = 0; hudCache = '';
     state = 'playing'; show(null);
     Input.resetTouch();
@@ -149,7 +169,7 @@
     camT.copy(respawn);
     time = 0; lives = MAX_LIVES; coins = 0; distance = 0; nextMilestone = 100;
     runStartBest = save.endlessBest; passedRecord = false; invuln = 0; deadT = 0;
-    Object.assign(powers, { double: 0, speed: 0, jump: 0, shield: false });
+    clearPowers();
     yaw = 0; pitch = defaultPitch(); manualLookT = 0; followT = 0; hudCache = '';
     state = 'playing'; show(null);
     Input.resetTouch();
@@ -157,8 +177,29 @@
     toast('INFINITY MODE!');
   }
 
+  function startRandom(reuse = false) {
+    mode = 'random';
+    if (!reuse || !currentRandom) currentRandom = generateRandomLevel();
+    const lv = currentRandom;
+    world.load(lv);
+    setSky(lv.sky);
+    respawn.set(lv.start[0], lv.start[1], lv.start[2]);
+    player.reset(respawn); player.group.visible = true;
+    player.updateShadow(world.solids, true);
+    camT.copy(respawn);
+    time = 0; lives = MAX_LIVES; coins = 0; distance = 0; invuln = 0; deadT = 0;
+    clearPowers();
+    yaw = 0; pitch = defaultPitch(); manualLookT = 0; followT = 0; hudCache = '';
+    state = 'playing'; show(null);
+    Input.resetTouch();
+    Sound.init(); Sound.startMusic(true);
+    toast(`RANDOM: ${lv.name.toUpperCase()}`);
+  }
+
   function restartCurrent() {
-    if (mode === 'endless') startEndless(); else startLevel(li);
+    if (mode === 'endless') startEndless();
+    else if (mode === 'random') startRandom(true);
+    else startLevel(li);
   }
 
   function pause() {
@@ -173,6 +214,7 @@
 
   function hurt(src) {
     if (state !== 'playing' || deadT > 0 || invuln > 0) return;
+    if (powers.invincible > 0 && src !== 'fall') return;
     if (powers.shield && src !== 'fall') {
       powers.shield = false; invuln = 1.5; player.vel.y = 9;
       Sound.shield(); flash('#ce93d8'); toast('SHIELD BROKEN!');
@@ -206,9 +248,8 @@
     }
     player.reset(respawn); player.group.visible = true;
     world.resetPowers();
-    powers.double = powers.speed = powers.jump = 0;
-    powers.shield = false;
-    player.shield.visible = false;
+    clearPowers();
+    player.updateShadow(world.solids, true);
     invuln = 1.2;
   }
 
@@ -216,18 +257,33 @@
     state = 'complete'; Sound.stopMusic(); Sound.win(); flash('#ffffff');
     player.vel.x = player.vel.z = 0; player.onGround = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    const prev = save.best(li), total = world.coins.length;
+    const total = world.coins.length;
+    if (mode === 'random') {
+      save.randomWins = save.randomWins + 1;
+      $('btn-next').textContent = 'NEW RANDOM';
+      $('btn-next').classList.remove('hidden');
+      $('complete-stats').innerHTML =
+        `COURSE: ${(currentRandom ? currentRandom.name : 'RANDOM').toUpperCase()}<br>` +
+        `TIME: ${fmt(time)}<br>` +
+        `<span class="gold">COINS: ${coins}/${total}</span><br>` +
+        `LIVES LEFT: ${lives}<br>` +
+        `<span class="new">RANDOM CLEARED: ${save.randomWins}</span>`;
+      setTimeout(() => { if (state === 'complete') show('complete'); }, 900);
+      return;
+    }
+    const prev = save.best(li);
     const newBest = prev === null || time < prev;
     if (newBest) localStorage.setItem('tnf_best_' + li, time.toFixed(3));
     if (coins > save.coins(li)) localStorage.setItem('tnf_coins_' + li, coins);
     if (save.unlocked < li + 2) save.unlocked = Math.min(LEVELS.length, li + 2);
     const last = li === LEVELS.length - 1;
+    $('btn-next').textContent = 'NEXT LEVEL';
     $('btn-next').classList.toggle('hidden', last);
     $('complete-stats').innerHTML =
       `TIME: ${fmt(time)} ${newBest ? '<span class="new">NEW BEST!</span>' : ''}<br>` +
       `BEST: ${fmt(newBest ? time : prev)}<br>` +
       `<span class="gold">COINS: ${coins}/${total}</span><br>LIVES LEFT: ${lives}` +
-      (last ? '<br><span class="new">YOU BEAT THE GAME!</span>' : '');
+      (last ? '<br><span class="new">YOU BEAT ALL 100 LEVELS!</span>' : '');
     setTimeout(() => { if (state === 'complete') show('complete'); }, 900);
   }
 
@@ -253,12 +309,13 @@
     switch (act) {
       case 'play': startLevel(Math.min(save.unlocked, LEVELS.length) - 1); break;
       case 'endless': startEndless(); break;
+      case 'random': startRandom(false); break;
       case 'levels': buildLevelGrid(); show('levels'); break;
       case 'menu': toMenu(); break;
       case 'pause': pause(); break;
       case 'resume': resume(); break;
       case 'restart': restartCurrent(); break;
-      case 'next': startLevel(Math.min(li + 1, LEVELS.length - 1)); break;
+      case 'next': if (mode === 'random') startRandom(false); else startLevel(Math.min(li + 1, LEVELS.length - 1)); break;
       case 'music': Sound.setMusic(!Sound.musicOn); refreshToggles(); break;
       case 'touchmode': Input.setTouchMode(Input.touchMode === 'arrows' ? 'joystick' : 'arrows'); refreshToggles(); break;
       case 'autocam': autoCam = !autoCam; save.autoCam = autoCam; refreshToggles(); break;
@@ -267,7 +324,10 @@
   });
   addEventListener('keydown', e => {
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'playing') pause(); else if (state === 'paused') resume(); }
-    if (e.code === 'Enter' && state === 'complete' && li < LEVELS.length - 1) startLevel(li + 1);
+    if (e.code === 'Enter' && state === 'complete') {
+      if (mode === 'random') startRandom(false);
+      else if (li < LEVELS.length - 1) startLevel(li + 1);
+    }
     if (e.code === 'KeyR' && (state === 'gameover' || state === 'paused')) restartCurrent();
   });
   document.addEventListener('pointerlockchange', () => {
@@ -279,13 +339,18 @@
   // ---------- HUD ----------
   function updateHUD() {
     const chips = [];
-    for (const k of ['double', 'speed', 'jump']) if (powers[k] > 0) chips.push([k, `${POWER_INFO[k].name} ${Math.ceil(powers[k])}s`]);
+    for (const k of ['invincible', 'quad', 'double', 'speed', 'jump']) {
+      if (powers[k] > 0) chips.push([k, `${POWER_INFO[k].name} ${Math.ceil(powers[k])}s`]);
+    }
+    if (powers.tiny > 0) chips.push(['tiny', `${powers.tiny > 1 ? 'EXTRA TINY x' + powers.tiny : 'TINY'} ${Math.ceil(powers.tinyT)}s`]);
+    if (powers.giant > 0) chips.push(['giant', `${powers.giant > 1 ? 'EXTRA GIANT x' + powers.giant : 'GIANT'} ${Math.ceil(powers.giantT)}s`]);
+    if (powers.legs > 0) chips.push(['legs', `LONG LEGS${powers.legs > 1 ? ' x' + powers.legs : ''} ${Math.ceil(powers.legsT)}s`]);
     if (powers.shield) chips.push(['shield', 'SHIELD']);
     const best = mode === 'endless' ? Math.max(distance, save.endlessBest) : 0;
     const key = `${mode}|${li}|${lives}|${coins}|${best}|${chips.map(c => c[1]).join()}`;
     $('hud-time').textContent = mode === 'endless' ? `${distance}m` : fmt(time);
     if (key === hudCache) return; hudCache = key;
-    $('hud-level').textContent = mode === 'endless' ? `INF BEST ${best}m` : `LV ${li + 1}`;
+    $('hud-level').textContent = mode === 'endless' ? `INF BEST ${best}m` : (mode === 'random' ? 'RANDOM' : `LV ${li + 1}`);
     const pips = Array.from({ length: MAX_LIVES }, (_, idx) =>
       `<span class="pip${idx < lives ? ' on' : ''}"></span>`
     ).join('');
@@ -293,6 +358,45 @@
     $('hud-coins').textContent = mode === 'endless' ? `COINS ${coins}` : `COINS ${coins}/${world.coins.length}`;
     $('hud-powers').innerHTML = chips.map(([k, t]) =>
       `<div class="chip" style="background:#${POWER_INFO[k].color.toString(16).padStart(6, '0')}">${t}</div>`).join('');
+  }
+
+  function applyPowerPickup(kind) {
+    const info = POWER_INFO[kind];
+    let msg = info.name + '!';
+    if (kind === 'shield') {
+      powers.shield = true;
+    } else if (kind === 'tiny') {
+      if (powers.giant > 0) {
+        powers.giant--;
+        if (powers.giant === 0) powers.giantT = 0;
+        msg = powers.giant > 0 ? `GIANT x${powers.giant}!` : 'BACK TO NORMAL SIZE!';
+      } else {
+        powers.tiny = Math.min(3, powers.tiny + 1);
+        powers.tinyT = info.time;
+        msg = powers.tiny === 1 ? 'TINY!' : (powers.tiny === 2 ? 'EXTRA TINY! (x2)' : 'MEGA TINY! (x3)');
+      }
+    } else if (kind === 'giant') {
+      if (powers.tiny > 0) {
+        powers.tiny--;
+        if (powers.tiny === 0) powers.tinyT = 0;
+        msg = powers.tiny > 0 ? `TINY x${powers.tiny}!` : 'BACK TO NORMAL SIZE!';
+      } else {
+        powers.giant = Math.min(3, powers.giant + 1);
+        powers.giantT = info.time;
+        msg = powers.giant === 1 ? 'GIANT!' : (powers.giant === 2 ? 'EXTRA GIANT! (x2)' : 'MEGA GIANT! (x3)');
+      }
+    } else if (kind === 'legs') {
+      powers.legs = Math.min(4, powers.legs + 1);
+      powers.legsT = info.time;
+      const labels = ['LONG LEGS!', 'EXTRA LONG LEGS! (x2)', 'MEGA LONG LEGS! (x3)', 'ULTRA LONG LEGS! (x4)'];
+      msg = labels[powers.legs - 1];
+    } else {
+      powers[kind] = info.time;
+    }
+    player.applyPowers(powers);
+    Sound.power();
+    toast(msg);
+    flash('#' + info.color.toString(16).padStart(6, '0'));
   }
 
   // ---------- Main loop ----------
@@ -338,16 +442,18 @@
       } else {
         time += dt;
         const evs = player.update(dt, world.solids, Input, yaw, powers);
-        for (const e of evs) { if (e === 'jump') Sound.jump(); else if (e === 'djump') Sound.djump(); }
+        for (const e of evs) {
+          if (e === 'jump') Sound.jump();
+          else if (e === 'djump') Sound.djump();
+          else if (e === 'qjump2') Sound.qjump(2);
+          else if (e === 'qjump3') Sound.qjump(3);
+        }
         for (const e of world.interact(player, Sound)) {
           if (e.type === 'hurt') hurt(e.src);
           else if (e.type === 'coin') { coins++; Sound.coin(); }
           else if (e.type === 'check') { respawn.copy(e.pos); Sound.check(); toast('CHECKPOINT!'); }
-          else if (e.type === 'power') {
-            const info = POWER_INFO[e.kind];
-            if (e.kind === 'shield') powers.shield = true; else powers[e.kind] = info.time;
-            Sound.power(); toast(info.name + '!'); flash('#' + info.color.toString(16).padStart(6, '0'));
-          } else if (e.type === 'finish' && state === 'playing') finishLevel();
+          else if (e.type === 'power') applyPowerPickup(e.kind);
+          else if (e.type === 'finish' && state === 'playing') finishLevel();
         }
         if (state === 'playing' && player.pos.y < world.minY - 18) hurt('fall');
         if (mode === 'endless' && state === 'playing') {
@@ -371,7 +477,10 @@
           const hex = scene.background.getHexString();
           if (hex !== lastSkyHex) { lastSkyHex = hex; document.body.style.background = '#' + hex; }
         }
-        for (const k of ['double', 'speed', 'jump']) powers[k] = Math.max(0, powers[k] - dt);
+        for (const k of ['double', 'quad', 'speed', 'jump', 'invincible']) powers[k] = Math.max(0, powers[k] - dt);
+        if (powers.tinyT > 0) { powers.tinyT = Math.max(0, powers.tinyT - dt); if (powers.tinyT === 0) powers.tiny = 0; }
+        if (powers.giantT > 0) { powers.giantT = Math.max(0, powers.giantT - dt); if (powers.giantT === 0) powers.giant = 0; }
+        if (powers.legsT > 0) { powers.legsT = Math.max(0, powers.legsT - dt); if (powers.legsT === 0) powers.legs = 0; }
         if (invuln > 0) invuln -= dt;
         player.group.visible = invuln > 0 ? Math.floor(invuln * 12) % 2 === 0 : true;
         player.shield.visible = powers.shield;
@@ -383,17 +492,18 @@
       yaw += dt * 0.15; pitch = 0.45;
     } else if (state === 'complete') {
       world.step(dt, Sound);
-      player.animate(dt); yaw += dt * 0.4;
+      player.animate(dt, powers); yaw += dt * 0.4;
     }
     Input.endFrame();
 
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
-    // Camera follow (orbit around the player)
-    const target = player.pos.clone(); target.y += 1.2;
+    // Camera follow (orbit around the player; smoothly adjusts for Giant / Long Legs)
+    const target = player.pos.clone(); target.y += Math.max(0.75, player.curH * 0.72);
     if (state !== 'playing' || deadT <= 0) camT.lerp(target, 1 - Math.exp(-10 * dt));
     const portrait = camera.aspect < 1 ? (1 - camera.aspect) : 0;
-    const camDist = state === 'menu' || state === 'levels' ? 10 : 7 + portrait * 4.5;
+    const sizeExtra = Math.max(0, player.bodyScale - 1) * 3.0 + Math.max(0, player.legMult - 1) * 0.9;
+    const camDist = state === 'menu' || state === 'levels' ? 10 : 7 + portrait * 4.5 + sizeExtra;
     camera.position.set(
       camT.x + Math.sin(yaw) * Math.cos(pitch) * camDist,
       camT.y + Math.sin(pitch) * camDist,

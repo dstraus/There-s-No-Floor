@@ -29,11 +29,12 @@ mkdir -p js/vendor && curl -L -o js/vendor/three.min.js https://cdn.jsdelivr.net
 
 ## Features
 
-- 20 handmade levels: First Steps, Spike Garden, Saw Mill, Boom Town, The Gauntlet, Sky Bridges, Lava Keep, Clockwork Spire, Frostbite Ridge, Cloud Citadel, City of Bombs, Neon Drift, Bamboo Canopy, Iron Foundry, Crystal Cavern, Desert Mirage, Storm Front, Candy Chaos, Obsidian Core, and Skybound Finale. Finishing a level unlocks the next one.
+- 100 levels (Levels 1–20 handcrafted — including City of Bombs at 11 and Apocalypse of Saws at 20 — plus 80 uniquely themed levels up to Level 100: The Final Horizon). Finishing a level unlocks the next one.
+- Random Mode: generates a brand-new, guaranteed-completable parkour level on demand with finish flag, checkpoints, coins, and power-ups.
 - Infinity Mode: an endless procedurally generated parkour course with escalating hazards, changing biomes, checkpoints, and distance tracking (with your best distance saved in `localStorage`).
 - Hazards: spikes, proximity bombs (1 s fuse after you get close), moving saws, bouncing bombs (some also slide side to side).
 - Moving platforms, checkpoints, coins, 10 lives per attempt, a timer, and best time and coin records saved in `localStorage`.
-- Power-ups: Double Jump (15 s), Speed Boost (10 s), Super Jump (12 s), Shield (blocks one hit, but not falling).
+- Power-ups: Double Jump (15 s), Quad Jump (16 s), Speed Boost (10 s), Super Jump (12 s), Shield (blocks one non-fall hit), Invincibility (12 s, blocks all hazards except falling), and stackable Tiny, Giant, and Long Legs power-ups!
 - Procedural chiptune music and sound effects (Web Audio), with toggles in the menu and pause screen.
 - Mobile-friendly assists: full-height tap jumps, wider portrait camera FOV, landing drop shadow, forgiving touch jump timing & ledge grab, and a gentle auto-follow camera toggle (on by default on mobile).
 - Installable PWA: includes a Web App Manifest, custom pixel-art icons, and an offline-capable Service Worker (ready for browser install or PWABuilder / Bubblewrap packaging).
