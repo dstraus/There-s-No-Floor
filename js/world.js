@@ -477,6 +477,21 @@ class World {
     }
   }
 
+  resetBombs() {
+    for (const bo of this.bombs) {
+      bo.state = 'idle';
+      bo.timer = 0;
+      bo.beep = 0;
+      bo.g.visible = true;
+      bo.g.scale.setScalar(1);
+      bo.g.userData.mat.emissive.setHex(0x000000);
+    }
+    for (const bb of this.bbombs) {
+      bb.gone = 0;
+      bb.g.visible = true;
+    }
+  }
+
   // ---------- Effects ----------
   explosion(pos) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10),
@@ -521,20 +536,14 @@ class World {
         bo.g.scale.setScalar(1 + (1 - bo.timer) * 0.3);
         if (bo.beep <= 0) { sound.fuse(); bo.beep = 0.12; }
         if (bo.timer <= 0) {
-          bo.state = 'gone'; bo.timer = 3; bo.g.visible = false;
+          bo.state = 'gone'; bo.timer = 0; bo.g.visible = false;
           this.explosion(bo.pos); this.blasts.push(bo.pos); sound.boom();
         }
-      } else if (bo.state === 'gone') {
-        bo.timer -= dt;
-        if (bo.timer <= 0) {
-          bo.state = 'idle'; bo.g.visible = true; bo.g.scale.setScalar(1);
-          bo.g.userData.mat.emissive.setHex(0x000000);
-        }
       }
-      bo.g.userData.spark.visible = Math.random() < 0.7;
+      if (bo.state !== 'gone') bo.g.userData.spark.visible = Math.random() < 0.7;
     }
     for (const bb of this.bbombs) {
-      if (bb.gone > 0) { bb.gone -= dt; bb.g.visible = bb.gone <= 0; if (bb.gone > 0) continue; }
+      if (bb.gone > 0) continue;
       const tt = t + bb.tOff;
       const ph = (tt / bb.period) % 1;
       const y = bb.a.y + 0.4 + bb.h * Math.sin(ph * Math.PI);

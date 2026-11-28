@@ -248,6 +248,7 @@
     }
     player.reset(respawn); player.group.visible = true;
     world.resetPowers();
+    world.resetBombs();
     clearPowers();
     player.updateShadow(world.solids, true);
     invuln = 1.2;

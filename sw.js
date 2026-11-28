@@ -1,5 +1,5 @@
 // There's No Floor - offline-capable PWA Service Worker
-const CACHE = 'tnf-cache-v14';
+const CACHE = 'tnf-cache-v15';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,8 +10,8 @@ const CORE_ASSETS = [
   './js/input.js?v=14',
   './js/levels.js?v=14',
   './js/player.js?v=14',
-  './js/world.js?v=14',
-  './js/main.js?v=14',
+  './js/world.js?v=15',
+  './js/main.js?v=15',
   './icons/favicon-32.png',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
